@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>murdic · Model guide</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/model-guide/report.css"></head><body><header>
+      <nav class="wrap nav" aria-label="Main menu">
+        <a class="brand" href="/"
+          ><img src="/assets/icon.png" alt="" />murdic</a
+        >
+        <div class="navlinks">
+          <a class="navsection" href="/#demo">Demo</a
+          ><a class="navsection" href="/#install">Install</a
+          ><a href="https://github.com/jkf87/murdic">GitHub ↗</a>
+          <div class="switch" aria-label="Language">
+            <a href="/model-guide/" lang="ko" hreflang="ko">KO</a
+            ><a href="/en/model-guide/" lang="en" hreflang="en" aria-current="page">EN</a>
+          </div>
+        </div>
+      </nav>
+    </header><main class="wrap report"><h1>Keep Whisper small for terminology hints; consider Cohere for general Korean dictation</h1>
+<p>Executive summary · Korean model comparison · 2026-12-09</p>
+<p>Whisper small remains the default. Cohere does not support terminology hints.</p>
+<p>Cohere 2.0 scored 83.3% on terminology in the developer's own voice without hints.</p>
+<p>Torch fp16 CER was 3.74% on FLEURS and 5.64% on Zeroth, compared with small at 7.99% and 11.86%.</p>
+<p>MLX 6bit CER was 3.79% on FLEURS and 5.64% on Zeroth.</p>
+<p>Service names still fail: 클로드 코드 became 클라우드 코드. 앤트로픽 failed 4/4 occurrences.</p>
+<p>t1_03 is not released because of training data licensing. It remains visible only when its local folder exists.</p>
+<p>Cohere nano is a reference model, not a release menu option.</p>
+<p>Interleaved MLX measurements used 97 samples at load 6.6–7.6.</p>
+<p>Mean times: small 355.4ms; t1_03 378.3ms; nano 6bit 119.2ms; Cohere 2.0 6bit 300.7ms.</p>
+<p>Accuracy was measured with torch fp16 and MLX 6bit. The app's 8bit model has not been evaluated on the evaluation sets.</p>
+<p>The app's 8bit speed has not been verified. Keep small if disk space is limited.</p>
+<p>Source: murdic measurements, 2026-12-09. Evaluation sets: FLEURS ko validation, Zeroth Korean dev, and development terminology sentences (E3 and terms_dev).</p>
+<p>All numbers come from murdic measurements on 2026-12-09.</p>
+<p>The app uses MIT. Cohere models use Apache-2.0. mlx-audio uses MIT.</p>
+<p>t1_03 is not released because of training data licensing.</p>
+<p><a href="/model-guide/">Read the full Korean report and exhibits →</a></p></main><footer>
+      <div class="wrap">
+        <span class="brand"><img src="/assets/icon.png" alt="" />murdic</span>
+        <p>murdic is an independent project, unaffiliated with Typeless.</p>
+        <a href="https://github.com/jkf87/murdic">View on GitHub ↗</a>
+      </div>
+    </footer></body></html>

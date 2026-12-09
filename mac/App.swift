@@ -239,6 +239,14 @@ final class App: NSObject, NSApplicationDelegate {
             entry.representedObject = id
             entry.state = id == engine.selectedModel ? .on : .off
         }
+        modelMenu.addItem(.separator())
+        let guide = modelMenu.addItem(withTitle: "모델 설명", action: #selector(showModelGuide), keyEquivalent: "")
+        guide.target = self
+    }
+
+    @objc private func showModelGuide() {
+        guard let url = URL(string: "https://murdic.netlify.app/model-guide/") else { return }
+        NSWorkspace.shared.open(url)
     }
 
     @objc private func pickedModel(_ sender: NSMenuItem) {

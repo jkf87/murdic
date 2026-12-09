@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>murdic · 모델 설명</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/model-guide/report.css"></head><body><header>
+      <nav class="wrap nav" aria-label="주 메뉴">
+        <a class="brand" href="/"
+          ><img src="/assets/icon.png" alt="" />murdic</a
+        >
+        <div class="navlinks">
+          <a class="navsection" href="/#demo">데모</a
+          ><a class="navsection" href="/#install">설치</a
+          ><a href="https://github.com/jkf87/murdic">GitHub ↗</a>
+          <div class="switch" aria-label="언어">
+            <a href="/model-guide/" lang="ko" hreflang="ko" aria-current="page">KO</a
+            ><a href="/en/model-guide/" lang="en" hreflang="en">EN</a>
+          </div>
+        </div>
+      </nav>
+    </header><main class="wrap report"><h1>용어 힌트가 필요하면 small을 유지하고, 일반 받아쓰기는 Cohere를 검토한다</h1>
+<p>한국어 모델 비교 · 2026-12-09 · 앱 선택과 측정 범위를 함께 설명한다.</p>
+<section aria-label="Executive summary"><strong>Executive summary</strong>
+<p>기본 모델은 Whisper small로 유지하고, 용어 힌트가 필요 없는 받아쓰기에는 Cohere를 검토한다.</p>
+<ul><li><a href="#accuracy">Cohere 2.0의 실제 목소리 용어 정답률은 83.3%다. 힌트 없는 받아쓰기의 선택 근거가 된다.</a></li>
+<li><a href="#choice">small은 실제 목소리에서 힌트 사용 시 79.6%다. 지정 용어를 전달해야 할 때 선택한다.</a></li>
+<li><a href="#speed">Cohere 6bit의 평균 처리 시간은 300.7ms다. 앱의 8bit 속도로 해석하면 안 된다.</a></li></ul>
+<p>용어 힌트가 필요하면 small을 선택한다. Cohere를 선택하기 전에는 아래 오답과 평가 한계를 확인한다.</p></section>
+<section id="accuracy"><h2>Cohere는 일반 한국어 CER과 힌트 없는 실제 목소리에서 강점을 보인다</h2>
+<p>CER(문자 오류율)은 낮을수록 좋고, 용어 정답률은 높을수록 좋다.</p>
+<p>Exhibit 1 · Cohere는 FLEURS와 Zeroth에서 small보다 낮은 CER을 기록한다</p><div class="report-table"><table><thead><tr><th scope="col">항목</th><th scope="col">Whisper small</th><th scope="col">t1_03</th><th scope="col">Cohere nano 참고</th><th scope="col">Cohere 2.0</th></tr></thead><tbody><tr><td>E3 용어 정답률 · 힌트 없음</td><td>65.4%</td><td>87.3%</td><td>80.4%</td><td>82.9%</td></tr><tr><td>실제 목소리 용어 · 힌트 없음</td><td>64.8%</td><td>70.4%</td><td>83.3%</td><td>83.3%</td></tr><tr><td>실제 목소리 용어 · 힌트 있음</td><td>79.6%</td><td>81.5%</td><td>지원 안 함</td><td>지원 안 함</td></tr><tr><td>terms_dev · 힌트 없음</td><td>60.8%</td><td>89.6%</td><td>72.3%</td><td>78.1%</td></tr><tr><td>terms_dev · 힌트 있음</td><td>70.8%</td><td>92.3%</td><td>지원 안 함</td><td>지원 안 함</td></tr><tr><td>FLEURS val CER(a) · torch</td><td>7.99%</td><td>7.43%</td><td>4.63%</td><td>3.74%</td></tr><tr><td>Zeroth dev_v2 CER(a) · torch</td><td>11.86%</td><td>9.86%</td><td>6.27%</td><td>5.64%</td></tr><tr><td>FLEURS val CER(a) · MLX 6bit</td><td>—</td><td>—</td><td>4.55%</td><td>3.79%</td></tr><tr><td>Zeroth dev_v2 CER(a) · MLX 6bit</td><td>—</td><td>—</td><td>6.31%</td><td>5.64%</td></tr></tbody></table></div>
+<p>출처: 머딕 측정, 2026-12-09. 평가 세트: FLEURS ko validation, Zeroth Korean dev, 개발 용어 문장(E3·terms_dev).</p>
+<p>개발자 실제 목소리는 32문장과 용어 54개다. Cohere는 45/54개를 맞혔다.</p>
+<p>일반 한국어 정확도를 우선하면 Cohere를 검토한다. 이 결과는 앱의 8bit판 평가 결과가 아니다.</p></section>
+<section id="choice"><h2>용어 힌트와 디스크 여유가 중요하면 Whisper small을 선택한다</h2>
+<p>Cohere는 용어 힌트를 지원하지 않는다. 지정한 서비스 이름을 전달하려면 small의 용어 힌트를 사용한다.</p>
+<p>Cohere를 선택하면 별도 모델을 내려받는다. 디스크가 부족하면 이미 받은 small을 유지한다.</p>
+<p>t1_03: 공개하지 않음 — 학습 데이터 라이선스.</p>
+<p>로컬 폴더가 있는 이 Mac에서만 t1_03이 보인다. nano는 비교 참고값이며 출시 메뉴에 넣지 않는다.</p>
+<p>Exhibit 2 · Cohere도 서비스 이름을 틀리므로 원문을 확인한다</p><div class="report-table"><table><thead><tr><th scope="col">용어</th><th scope="col">Cohere 2.0 오답 또는 오류 횟수</th></tr></thead><tbody><tr><td>클로드 코드</td><td>클라우드 코드나 코덱스 오픈 코드를… · 6/7</td></tr><tr><td>하네스</td><td>한네스투는 모델 주변에서…</td></tr><tr><td>앤트로픽</td><td>4/4</td></tr><tr><td>VS Code · Vite · Cloudflare</td><td>각 3/3</td></tr></tbody></table></div>
+<p>출처: 머딕 측정, 2026-12-09. 개발 용어 문장의 용어 일치 기준으로 판정했다. 횟수는 해당 용어를 틀린 수다.</p>
+<p>서비스 이름이 중요한 문장은 전사 뒤 확인한다.</p></section>
+<section><h2>앱의 실제 전사에서도 모델마다 다른 오류가 나온다</h2>
+<p>Exhibit 3 · Cohere 8bit도 잡담 문장과 누락을 남긴다</p><div class="report-table"><table><thead><tr><th scope="col">음성</th><th scope="col">정답 발췌</th><th scope="col">small</th><th scope="col">t1_03</th><th scope="col">Cohere 2.0 8bit</th></tr></thead><tbody><tr><td>A000</td><td>몬터규는 … 못 받고 크면 … 초래된다는</td><td>몬토 규는 … 금연 … 초례된다는</td><td>small과 같음</td><td>정답과 같음</td></tr><tr><td>A001</td><td>종잇장처럼 얇지 … 계산이</td><td>상처럼 얕지 … 기산이 + 잡담</td><td>상처럼 얕지 … 기산이</td><td>창처럼 얇지 … 계산이 + 잡담</td></tr><tr><td>A002</td><td>크루즈관광객</td><td>광강객</td><td>관광객</td><td>관광객</td></tr></tbody></table></div>
+<p>출처: 머딕 앱 엔진으로 음성 3개를 전사, 2026-12-09. 잡담은 정답에 없는 문장이다.</p>
+<p>이 예시만으로 전체 정확도를 판단하지 않는다.</p></section>
+<section id="speed"><h2>낮은 부하의 MLX 번갈아 측정에서 Cohere 6bit가 small보다 빨랐다</h2>
+<p>Exhibit 4 · 같은 세트를 번갈아 처리했을 때 Cohere 6bit의 평균 시간이 짧았다</p><div class="report-table"><table><thead><tr><th scope="col">모델 · 전부 MLX</th><th scope="col">평균 ms</th><th scope="col">p50 ms</th><th scope="col">p90 ms</th></tr></thead><tbody><tr><td>Whisper small</td><td>355.4</td><td>328.2</td><td>515.8</td></tr><tr><td>t1_03</td><td>378.3</td><td>342.2</td><td>536.9</td></tr><tr><td>Cohere nano 6bit 참고</td><td>119.2</td><td>109.8</td><td>171.5</td></tr><tr><td>Cohere 2.0 6bit</td><td>300.7</td><td>281.2</td><td>459.8</td></tr></tbody></table></div>
+<p>출처: 머딕 측정, 2026-12-09. 같은 음성 97개를 네 모델이 번갈아 처리했다.</p>
+<p>A세트 97개를 번갈아 측정했다. load는 시작 6.6, 최대 7.6이었다.</p>
+<p>이 표는 MLX 6bit 비교에만 쓴다. 앱의 8bit 속도는 확인하지 않았다.</p></section>
+<section><h2>앱의 8bit판은 평가 세트로 재지 않았다</h2>
+<p>Cohere 정확도는 torch fp16과 MLX 6bit로 측정했다. 앱의 8bit판은 평가 세트로 재지 않았다.</p>
+<p>앱의 8bit 속도는 확인하지 않았다.</p></section>
+<section><h2>머딕 측정 결과를 비교하고 각 구성 요소의 라이선스를 따른다</h2>
+<p>모든 수치는 2026-12-09 머딕 측정 결과다.</p>
+<p>앱에는 MIT가 적용된다. Cohere 모델에는 Apache-2.0이 적용된다. mlx-audio에는 MIT가 적용된다.</p>
+<p>t1_03은 학습 데이터 라이선스 때문에 공개하지 않는다.</p></section></main><footer>
+      <div class="wrap">
+        <span class="brand"><img src="/assets/icon.png" alt="" />murdic</span>
+        <p>Typeless와 무관한 독립 프로젝트입니다.</p>
+        <a href="https://github.com/jkf87/murdic">GitHub에서 보기 ↗</a>
+      </div>
+    </footer></body></html>
