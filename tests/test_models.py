@@ -17,11 +17,48 @@ class ModelsTests(unittest.TestCase):
         self.directory = Path(self.temp.name)
 
     def test_registry_pins_and_legacy_path(self):
-        self.assertEqual([m.id for m in models.MODELS], ['small', 'cohere2', 't1_03'])
+        self.assertEqual([m.id for m in models.MODELS], ['small', 'cohere2', 't1_03', 'cohere2_ko'])
         for m in models.MODELS[:2]:
             self.assertRegex(m.revision, r'^[a-f0-9]{40}$')
         self.assertEqual(model.model_dir(self.directory).name, 'mlx-community--whisper-small-mlx')
         self.assertEqual(models.MODELS[0].revision, model.REVISION)
+
+    def test_local_cohere_missing_is_unavailable(self):
+        self.assertNotIn('cohere2_ko', [m.id for m in models.available(self.directory)])
+
+    def test_local_cohere_folder_only(self):
+        (self.directory / 'models' / 'local--cohere2_ko').mkdir(parents=True)
+        ids = [m.id for m in models.available(self.directory)]
+        self.assertIn('cohere2_ko', ids)
+        self.assertNotIn('t1_03', ids)
+
+    def test_local_whisper_folder_only(self):
+        (self.directory / 'models' / 'local--t1_03_small').mkdir(parents=True)
+        ids = [m.id for m in models.available(self.directory)]
+        self.assertIn('t1_03', ids)
+        self.assertNotIn('cohere2_ko', ids)
+
+    def test_model_folder_names(self):
+        expected = {
+            'small': 'mlx-community--whisper-small-mlx',
+            'cohere2': 'mlx-community--cohere-transcribe-2.0-8bit',
+            't1_03': 'local--t1_03_small',
+            'cohere2_ko': 'local--cohere2_ko',
+        }
+        for m in models.MODELS:
+            with self.subTest(model_id=m.id):
+                self.assertEqual(models.path_for(self.directory, m).name, expected[m.id])
+
+    def test_save_local_cohere(self):
+        (self.directory / 'models' / 'local--cohere2_ko').mkdir(parents=True)
+        models.save(self.directory, 'cohere2_ko')
+        chosen = models.selected(self.directory)
+        self.assertEqual(chosen.id, 'cohere2_ko')
+        self.assertEqual(chosen.engine, 'cohere')
+
+    def test_save_missing_local_cohere_raises(self):
+        with self.assertRaises(ValueError):
+            models.save(self.directory, 'cohere2_ko')
 
     def test_default_unknown_and_bad_settings(self):
         self.assertEqual(models.selected(self.directory).id, 'small')

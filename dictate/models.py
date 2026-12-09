@@ -21,11 +21,14 @@ MODELS = (
     Model('cohere2', 'Cohere 2.0 (8bit)', 'cohere', 'mlx-community/cohere-transcribe-2.0-8bit',
           '062c60e1cbad7fdb2591235b569fb8ba6b709f8b', ('*.json', '*.safetensors', '*.model', '*.jinja', 'LICENSE'), 2570),
     Model('t1_03', '용어 강화 small (이 맥 전용)', 'whisper', None, None, (), 488),
+    Model('cohere2_ko', 'Cohere 2.0 용어 강화 (이 맥 전용)', 'cohere', None, None, (), 2570),
 )
 
 
 def path_for(directory, model):
-    return Path(directory) / 'models' / (model.repo.replace('/', '--') if model.repo else 'local--t1_03_small')
+    folder = model.repo.replace('/', '--') if model.repo else (
+        'local--t1_03_small' if model.id == 't1_03' else f'local--{model.id}')
+    return Path(directory) / 'models' / folder
 
 
 def available(directory):
