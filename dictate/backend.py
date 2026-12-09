@@ -15,6 +15,7 @@ from murmur.vad import VoiceActivityDetector
 from murmur.postprocess import apply_term_corrections, is_hallucination
 
 from .cleanup import clean
+from .models import selected
 from .model import ModelError, resolve as resolve_model
 
 CONFIG_DIR = Path.home() / "Library/Application Support/murdic"
@@ -56,11 +57,22 @@ def optional_hook(text, directory):
 
 
 class Pipeline:
-    def __init__(self, directory=CONFIG_DIR, report=None, refetch=False):
+    def __init__(self, directory=CONFIG_DIR, report=None, refetch=False, model_id=None):
         self.directory = directory
-        self.stt = WhisperSTT(resolve_model(directory, report, refetch))
-        if not self.stt.preload():
-            raise ModelError("음성 모델을 불러올 수 없습니다. 다시 받기를 누르거나 엔진을 다시 시작하세요.")
+        self.model = selected(directory, model_id)
+        local = resolve_model(directory, report, refetch, model=self.model)
+        try:
+            if self.model.engine == "cohere":
+                from mlx_audio.stt import load
+                self.stt = load(local)
+                print("[cohere] Whisper domain_hints prompt is unsupported; skipped", file=sys.stderr)
+            else:
+                self.stt = WhisperSTT(local)
+                if not self.stt.preload():
+                    raise RuntimeError("Whisper preload failed")
+        except Exception as error:
+            print(f"[model] {type(error).__name__}: {error}", file=sys.stderr, flush=True)
+            raise ModelError("음성 모델을 불러올 수 없습니다. 의존성을 확인하거나 엔진을 다시 시작하세요.") from error
 
     def run(self, path):
         started = time.perf_counter()
@@ -72,10 +84,13 @@ class Pipeline:
         if speech_windows:
             hints = self.directory / "hints.txt"
             prompt = ", ".join(line.strip() for line in hints.read_text().splitlines()
-                               if line.strip()) if hints.exists() else None
-            result = self.stt.transcribe(audio, language="ko", domain_hints=prompt)
-            if not result.language and not result.inference_ms:
-                raise RuntimeError("Murmur 전사 오류. 메뉴에서 엔진을 다시 시작하세요.")
+                               if line.strip()) if self.model.engine == "whisper" and hints.exists() else None
+            if self.model.engine == "cohere":
+                result = self.stt.generate(audio, language="ko", transcript_mode="clean", word_timestamps=False)
+            else:
+                result = self.stt.transcribe(audio, language="ko", domain_hints=prompt)
+                if not result.language and not result.inference_ms:
+                    raise RuntimeError("Murmur 전사 오류. 메뉴에서 엔진을 다시 시작하세요.")
             raw = result.text
         text = filter_transcript(raw, speech_windows)
         text = optional_hook(clean(text), self.directory) if text else ""
@@ -105,7 +120,8 @@ def filter_transcript(raw, speech_windows):
 def serve(pipeline, output):
     def emit(payload):
         print(json.dumps(payload, ensure_ascii=False), file=output, flush=True)
-    emit({"event": "ready"})
+    from .models import listing
+    emit({"event": "ready", **listing(pipeline.directory)})
     for line in sys.stdin:
         try:
             path = Path(json.loads(line)["wav"])

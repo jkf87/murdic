@@ -14,3 +14,4 @@ TASK2_SITE.md
 .netlify
 TASK3_MIC.md
 docs/tasks/
+.venv/

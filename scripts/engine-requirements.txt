@@ -1,0 +1,2 @@
+# Cohere v2 is not in the current PyPI wheel. Pin the upstream merge that added it.
+mlx-audio[stt] @ git+https://github.com/Blaizzy/mlx-audio.git@41fef3e98702bf59c75f2994a6227afdffefa62d

@@ -119,6 +119,8 @@ def install_packages() -> None:
     pip = [python, "-s", "-m", "pip", "install", "--no-deps", "--no-compile",
            "--disable-pip-version-check", "--no-warn-script-location"]
     run(*pip, "-r", ROOT / "scripts/release-requirements.txt", env=env)
+    # Resolve mlx-audio's complete STT dependency closure; base pins must satisfy its floors.
+    run(*[part for part in pip if part != "--no-deps"], "-r", ROOT / "scripts/engine-requirements.txt", "-c", ROOT / "scripts/release-requirements.txt", env=env)
     run(*pip, MLX_WHISPER, env=env)
     run(*pip, MURMUR, env=env)
 
@@ -242,6 +244,7 @@ def make_dmg(version: str) -> Path:
 
 
 def main() -> None:
+    previous_bytes = sum(p.stat().st_size for p in APP.rglob("*") if p.is_file()) if APP.exists() else None
     version = plistlib.loads((ROOT / "mac/Info.plist").read_bytes())["CFBundleShortVersionString"]
     archive = fetch_runtime()
     build_bundle(archive)
@@ -250,7 +253,10 @@ def main() -> None:
     scrub_load_paths()
     sign()
     dmg = make_dmg(version)
-    print(f"bundle {sum(p.stat().st_size for p in APP.rglob('*') if p.is_file()) / 1e6:.1f} MB (unpacked)")
+    bundle_bytes = sum(p.stat().st_size for p in APP.rglob("*") if p.is_file())
+    print(f"bundle {bundle_bytes / 1e6:.1f} MB (unpacked)")
+    if previous_bytes is not None:
+        print(f"bundle change from previous build {(bundle_bytes - previous_bytes) / 1e6:+.1f} MB (unpacked)")
     print(f"DMG {dmg} {dmg.stat().st_size / 1e6:.1f} MB sha256={sha256(dmg)}")
 
 

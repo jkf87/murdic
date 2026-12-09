@@ -7,11 +7,12 @@ from pathlib import Path
 
 from huggingface_hub import HfApi, snapshot_download
 from huggingface_hub.errors import LocalEntryNotFoundError
-from murmur.stt import DEFAULT_MODEL
+from .models import MODELS, path_for, selected
+DEFAULT_MODEL = MODELS[0].repo
 
 # Pinned so every first run downloads the same weights as the release build.
-REVISION = "45f3915923c7a79a5a5b5a7d909d39aeb0e5630e"
-FILES = ["config.json", "weights.npz"]
+REVISION = MODELS[0].revision
+FILES = list(MODELS[0].files)
 MARKER = ".murdic-complete"  # written only after a complete download; its absence means "fetch again"
 
 
@@ -19,40 +20,50 @@ class ModelError(RuntimeError):
     """The message is Korean and is shown in the settings window."""
 
 
-def model_dir(config_dir: Path) -> Path:
-    return config_dir / "models" / DEFAULT_MODEL.replace("/", "--")
+def model_dir(config_dir: Path, model=None) -> Path:
+    return path_for(config_dir, model or MODELS[0])
 
 
-def resolve(config_dir: Path, report=None, refetch: bool = False) -> str:
+def resolve(config_dir: Path, report=None, refetch: bool = False, model=None) -> str:
     """Return a local path that mlx_whisper can load, downloading the model if it is missing."""
-    target = model_dir(config_dir)
+    model = model or selected(config_dir)
+    target = model_dir(config_dir, model)
+    if model.repo is None:
+        if not target.is_dir():
+            raise ModelError("로컬 모델 폴더가 없습니다.")
+        return str(target)
     if refetch:
         shutil.rmtree(target, ignore_errors=True)
     else:
         if (target / MARKER).is_file():
-            return str(target)
+            if model.id == "small" or (target / MARKER).read_text().strip() == model.revision:
+                return str(target)
         try:
             # A copy already in the Hugging Face cache (for example from murmur) is used as is.
-            return snapshot_download(DEFAULT_MODEL, local_files_only=True)
+            cached = snapshot_download(model.repo, local_files_only=True, **({"revision": model.revision} if model.id != "small" else {}))
+            if model.id == "small" or all(any(Path(cached).glob(pattern)) for pattern in ("config.json", "*.safetensors", "tokenizer.json")):
+                return cached
         except LocalEntryNotFoundError:
             pass
-    return download(target, report or (lambda fraction: None))
+    return download(target, report or (lambda fraction: None), model)
 
 
-def download(target: Path, report) -> str:
+def download(target: Path, report, model=None) -> str:
+    import fnmatch
+    model = model or MODELS[0]
     try:
-        info = HfApi().model_info(DEFAULT_MODEL, revision=REVISION, files_metadata=True)
+        info = HfApi().model_info(model.repo, revision=model.revision, files_metadata=True)
         sizes = {sibling.rfilename: sibling.size or 0 for sibling in info.siblings or []}
-        expected = max(sum(sizes[name] for name in FILES), 1)
+        expected = max(sum(size for name, size in sizes.items() if any(fnmatch.fnmatch(name, pattern) for pattern in model.files)), 1)
     except Exception as error:
         raise _failed("모델 정보를 가져오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 받기를 누르세요.", error) from error
     target.mkdir(parents=True, exist_ok=True)
     try:
-        snapshot_download(DEFAULT_MODEL, revision=REVISION, local_dir=str(target), allow_patterns=FILES,
+        snapshot_download(model.repo, revision=model.revision, local_dir=str(target), allow_patterns=list(model.files),
                           tqdm_class=_byte_progress(report, expected))
     except Exception as error:
         raise _failed("음성 모델을 받지 못했습니다. 인터넷 연결을 확인한 뒤 다시 받기를 누르세요.", error) from error
-    (target / MARKER).write_text(REVISION + "\n", encoding="utf-8")
+    (target / MARKER).write_text(model.revision + "\n", encoding="utf-8")
     report(1.0)
     return str(target)
 

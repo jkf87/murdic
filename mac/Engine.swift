@@ -16,8 +16,11 @@ final class Engine {
     private let output = Pipe()
     private var buffer = Data()
 
+    private(set) var models: [[String: Any]] = []
+    private(set) var selectedModel = "small"
+
     // `progress` receives model download fractions (0...1) before the engine is ready.
-    func start(config: URL? = nil, refetch: Bool = false, progress: @escaping (Double) -> Void = { _ in }) throws {
+    func start(config: URL? = nil, refetch: Bool = false, model: String? = nil, progress: @escaping (Double) -> Void = { _ in }) throws {
         guard let resources = Bundle.main.resourceURL,
               let configured = Bundle.main.object(forInfoDictionaryKey: "DictatePython") as? String else {
             throw DictationError.message("앱 번들 또는 Python 설정을 찾을 수 없습니다.")
@@ -31,6 +34,7 @@ final class Engine {
         arguments += ["-m", "dictate"]
         if let config { arguments += ["--config-dir", config.path] }
         if refetch { arguments.append("--refetch-model") }
+        if let model { arguments += ["--model", model, "--save-model"] }
         process.arguments = arguments + ["serve"]
         var env = ProcessInfo.processInfo.environment
         if bundled {
@@ -49,8 +53,12 @@ final class Engine {
             case "progress"?:
                 if let fraction = reply["fraction"] as? Double { progress(fraction) }
             case "ready"?:
+                models = reply["models"] as? [[String: Any]] ?? []
+                selectedModel = reply["selected"] as? String ?? "small"
                 return
             case "model_error"?:
+                models = reply["models"] as? [[String: Any]] ?? []
+                selectedModel = reply["selected"] as? String ?? "small"
                 throw DictationError.model(reply["message"] as? String ?? "음성 모델을 받지 못했습니다.")
             default:
                 throw DictationError.message("엔진 시작에 실패했습니다.")

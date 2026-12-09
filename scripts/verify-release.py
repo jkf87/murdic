@@ -36,6 +36,9 @@ TOOL_ENV = {"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"}
 PROBE = """
 import json, sys
 import dictate.backend
+import mlx_audio
+from mlx_audio.stt import load
+from mlx_audio.stt.models.cohere_asr_v2 import Model
 files = sorted({getattr(module, "__file__", None) or "" for module in list(sys.modules.values())})
 print(json.dumps({"sys_path": sys.path, "prefix": sys.prefix, "files": files}))
 """

@@ -27,6 +27,8 @@ final class App: NSObject, NSApplicationDelegate {
     private var held = false
     private var key = Hotkey(rawValue: UserDefaults.standard.string(forKey: "hotkey") ?? "") ?? .option
     private let selection = MicrophoneSelection()
+    private let modelMenu = NSMenu()
+    private var pendingModel: String?
     private let inputMenu = NSMenu()
     private let inputItem = NSMenuItem()
     private var deviceObserver: InputDeviceObserver?
@@ -53,6 +55,9 @@ final class App: NSObject, NSApplicationDelegate {
         }
         item.menu = menu
         menu.addItem(status)
+        let models = NSMenuItem(title: "모델", action: nil, keyEquivalent: "")
+        models.submenu = modelMenu
+        menu.addItem(models)
         inputItem.submenu = inputMenu
         menu.addItem(inputItem)
         settings.selectInput = { [weak self] in self?.selectMicrophone($0) }
@@ -175,18 +180,24 @@ final class App: NSObject, NSApplicationDelegate {
 
     @objc private func restart() {
         guard state == .ready || state == .failed || state == .idle else { return }
+        let hadReadyEngine = state == .ready
         state = .loading
         status.title = "모델 준비 중…"
-        engine = Engine()
-        let worker = engine
+        let previous = engine
+        let switching = pendingModel
+        pendingModel = nil
+        let worker = Engine()
+        modelMenu.items.forEach { $0.isEnabled = false }
         let refetch = refetchModel
         refetchModel = false
         queue.async {
             do {
-                try worker.start(refetch: refetch) { fraction in
+                try worker.start(config: self.config, refetch: refetch, model: switching) { fraction in
                     DispatchQueue.main.async { self.modelProgress(fraction) }
                 }
                 DispatchQueue.main.async {
+                    self.engine = worker
+                    self.updateModels()
                     self.settings.modelReady()
                     self.ready()
                     let mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
@@ -199,11 +210,43 @@ final class App: NSObject, NSApplicationDelegate {
                 var modelProblem = false
                 if let failure = error as? DictationError, case .model = failure { modelProblem = true }
                 DispatchQueue.main.async {
+                    if switching != nil, hadReadyEngine {
+                        self.engine = previous
+                        self.settings.modelReady()
+                        self.ready()
+                        self.updateModels()
+                        self.notify(message)
+                        self.settings.show()
+                        self.settings.refresh(message, micAllowed: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
+                                              trusted: AXIsProcessTrusted(), canListen: CGPreflightListenEventAccess())
+                        return
+                    }
+                    self.engine = worker
+                    self.updateModels()
                     self.report(message)
                     if modelProblem { self.settings.modelFailed() }
                 }
             }
         }
+    }
+
+    private func updateModels() {
+        modelMenu.removeAllItems()
+        for model in engine.models {
+            guard let id = model["id"] as? String, let name = model["name"] as? String else { continue }
+            let entry = modelMenu.addItem(withTitle: name, action: #selector(pickedModel(_:)), keyEquivalent: "")
+            entry.target = self
+            entry.representedObject = id
+            entry.state = id == engine.selectedModel ? .on : .off
+        }
+    }
+
+    @objc private func pickedModel(_ sender: NSMenuItem) {
+        guard state == .ready || state == .failed,
+              recorder == nil, let id = sender.representedObject as? String,
+              id != engine.selectedModel else { return }
+        pendingModel = id
+        restart()
     }
 
     private func modelProgress(_ fraction: Double) {
@@ -213,6 +256,7 @@ final class App: NSObject, NSApplicationDelegate {
 
     // "다시 받기" in the settings window: discard the murdic copy and download the model again.
     @objc private func retryModel() {
+        guard state == .ready || state == .failed else { return }
         refetchModel = true
         restart()
     }
