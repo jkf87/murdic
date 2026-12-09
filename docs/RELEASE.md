@@ -1,11 +1,18 @@
-# 0.4 릴리스 노트
+# 0.5 릴리스 노트
 
-- 모델 메뉴에서 Whisper small과 Cohere 2.0 (8bit)을 고릅니다. 기본 모델은 그대로 Whisper small입니다.
-- Cohere 2.0은 고를 때 2.57GB를 내려받습니다. 용어 힌트를 지원하지 않습니다.
-- 모델 메뉴 아래의 「모델 설명」은 한국어 비교 보고서를 엽니다.
-- 앱 번들이 커졌습니다. 압축을 푼 앱 번들은 636.4 MB로, 직전 빌드보다 +120.9 MB입니다. DMG는 145.4 MB(0.3)에서 188.1 MB가 되었습니다. 늘어난 부분은 mlx-audio(MIT)와 그 의존 패키지입니다.
-- t1_03은 학습 데이터 라이선스로 공개하지 않습니다. 로컬 폴더가 있을 때만 표시하는 동작을 유지합니다.
-- Cohere 정확도는 torch fp16·MLX 6bit로 측정했습니다. 앱의 8bit 평가 세트 정확도와 속도는 확인하지 않았습니다.
+- 모델 메뉴에 「Cohere 2.0 용어 강화 (8bit)」를 추가했습니다. Whisper small이 기본 모델입니다.
+- Cohere 모델 두 개는 고를 때 각각 2.57GB를 내려받고 용어 힌트를 지원하지 않습니다.
+- t1_03은 학습 데이터 라이선스로 공개하지 않고 로컬 폴더가 있을 때만 표시합니다.
+- Exhibit 1~4의 Cohere 값은 torch fp16·MLX 6bit 측정입니다.
+- 공개 저장소: https://huggingface.co/JUNGU/murdic-cohere-transcribe-2.0-ko-terms-8bit
+- revision은 `fe198f2ad23f75bc8994f9c0de8322b74fcce752`로 고정합니다. 기반 모델은 `CohereLabs/cohere-transcribe-2.0` rev `48365bd`입니다. 두 모델 모두 Apache 2.0입니다.
+- 학습 데이터는 용어 합성 음성(Higgs TTS), Zeroth-Korean, FLEURS ko 각각 1,766문장입니다.
+- E3 용어 정답률은 98.27%(455/463)입니다. 원본 Cohere 2.0 8bit는 83.15%입니다. 실제 목소리 용어는 50/54개를 맞혔습니다. FLEURS val CER은 3.56%입니다.
+- A세트 평균 처리 시간은 309.52ms/문장입니다. 원본의 289.40ms는 부하가 다른 측정이라 직접 비교할 수 없습니다. 반복 출력은 1,318문장에서 0건입니다.
+- 숫자 표기에 주의하세요. 원본이 숫자·%로 쓴 A세트 21문장 중 11문장을 이 모델은 한글 수사로 썼습니다.
+- 출처: 머딕 측정, 2026-12-10. MLX 8bit, clean, 힌트 없음, 앱 후처리 전 출력입니다.
+- 모델 메뉴 아래의 「모델 설명」에서 측정 결과와 주의를 확인합니다.
+- **0.4 실측**: 앱 번들 636.4 MB, DMG 188.1 MB입니다. 0.5 크기는 아직 측정하지 않았습니다.
 
 # 배포판 DMG (`make dmg`)
 
@@ -23,7 +30,7 @@ make dmg
 - `murdic-arm64.dmg`: 같은 파일의 버전 없는 이름입니다(APFS 복제본이라 디스크를 더 쓰지 않습니다). README와 사이트의 다운로드 링크가 이 이름을 씁니다. 릴리스에는 두 파일을 함께 올립니다.
 - `work/murdic.app`: DMG에 넣기 전의 앱입니다. 검증에 씁니다.
 
-크기 (2026-12-09 실측, 0.4): DMG 188.1 MB(UDZO), 압축을 풀면 앱 번들 636.4 MB입니다. DMG 목표 300 MB 이하를 만족합니다. 모델(Whisper small 약 481 MB, Cohere 2.0 8bit 약 2.57 GB)은 DMG에 넣지 않습니다. 0.3은 DMG 145.4 MB, 앱 번들 485.2 MB였습니다(2026-11-19 실측).
+크기 (0.4 실측, 2026-12-09): DMG 188.1 MB(UDZO), 압축을 풀면 앱 번들 636.4 MB입니다. DMG 목표 300 MB 이하를 만족합니다. 모델(Whisper small 약 481 MB, Cohere 2.0 8bit 약 2.57 GB)은 DMG에 넣지 않습니다. 0.3은 DMG 145.4 MB, 앱 번들 485.2 MB였습니다(2026-11-19 실측).
 
 필요한 것: Apple Silicon, Xcode 명령줄 도구(`swiftc`, `codesign`), 로컬 서명 인증서(`scripts/sign-local`이 만든 `murdic Local Code Signing`), 인터넷(첫 빌드 때 런타임, PyPI 휠, murmur 저장소를 받습니다).
 

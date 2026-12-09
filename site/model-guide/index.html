@@ -20,7 +20,7 @@
 <p>기본 모델은 Whisper small로 유지하고, 용어 힌트가 필요 없는 받아쓰기에는 Cohere를 검토한다.</p>
 <ul><li><a href="#accuracy">Cohere 2.0의 실제 목소리 용어 정답률은 83.3%다. 힌트 없는 받아쓰기의 선택 근거가 된다.</a></li>
 <li><a href="#choice">small은 실제 목소리에서 힌트 사용 시 79.6%다. 지정 용어를 전달해야 할 때 선택한다.</a></li>
-<li><a href="#speed">Cohere 6bit의 평균 처리 시간은 300.7ms다. 앱의 8bit 속도로 해석하면 안 된다.</a></li></ul>
+<li><a href="#speed">Cohere 6bit의 평균 처리 시간은 300.7ms다. 앱의 8bit 속도로 해석하면 안 된다.</a></li><li><a href="#cohere-ko">용어 강화 모델의 E3 용어 정답률은 98.27%다. 힌트 없는 MLX 8bit 측정 결과를 확인한다.</a></li></ul>
 <p>용어 힌트가 필요하면 small을 선택한다. Cohere를 선택하기 전에는 아래 오답과 평가 한계를 확인한다.</p></section>
 <section id="accuracy"><h2>Cohere는 일반 한국어 CER과 힌트 없는 실제 목소리에서 강점을 보인다</h2>
 <p>CER(문자 오류율)은 낮을수록 좋고, 용어 정답률은 높을수록 좋다.</p>
@@ -45,9 +45,26 @@
 <p>출처: 머딕 측정, 2026-12-09. 같은 음성 97개를 네 모델이 번갈아 처리했다.</p>
 <p>A세트 97개를 번갈아 측정했다. load는 시작 6.6, 최대 7.6이었다.</p>
 <p>이 표는 MLX 6bit 비교에만 쓴다. 앱의 8bit 속도는 확인하지 않았다.</p></section>
-<section><h2>앱의 8bit판은 평가 세트로 재지 않았다</h2>
-<p>Cohere 정확도는 torch fp16과 MLX 6bit로 측정했다. 앱의 8bit판은 평가 세트로 재지 않았다.</p>
-<p>앱의 8bit 속도는 확인하지 않았다.</p></section>
+<section id="cohere-ko"><h2>용어 강화 모델은 힌트 없이 E3 용어 463개 중 455개를 맞혔다</h2>
+<p>Exhibit 5 · MLX 8bit E3 용어 정답률은 원본 83.15%에서 용어 강화 98.27%로 높아졌다</p>
+<div class="report-table"><table><thead><tr><th scope="col">항목</th><th scope="col">Cohere 2.0 (8bit)</th><th scope="col">Cohere 2.0 용어 강화 (8bit)</th></tr></thead><tbody>
+<tr><td>E3 용어 정답률</td><td>83.15%</td><td>98.27% (455/463)</td></tr>
+<tr><td>실제 목소리 용어</td><td>—</td><td>50/54</td></tr>
+<tr><td>FLEURS val CER</td><td>—</td><td>3.56%</td></tr>
+<tr><td>A세트 평균 ms/문장</td><td>289.40</td><td>309.52</td></tr>
+<tr><td>반복 출력</td><td>—</td><td>1,318문장 중 0건</td></tr>
+</tbody></table></div>
+<p>출처: 머딕 측정, 2026-12-10. MLX 8bit, clean, 힌트 없음, 앱 후처리 전 출력.</p>
+<p>두 처리 시간은 부하가 다른 측정이라 직접 비교할 수 없다.</p>
+<p>원본이 숫자·%로 쓴 A세트 21문장 중 11문장에서 용어 강화 모델은 한글 수사로 썼다.</p>
+<p>숫자 표기가 중요하면 전사 뒤 확인한다.</p>
+<p>학습 데이터는 용어 합성 음성(Higgs TTS), Zeroth-Korean, FLEURS ko 각각 1,766문장이다.</p>
+<p>기반 모델은 CohereLabs/cohere-transcribe-2.0 rev 48365bd다. 기반 모델과 용어 강화 모델은 모두 Apache 2.0이다.</p>
+<p><a href="https://huggingface.co/JUNGU/murdic-cohere-transcribe-2.0-ko-terms-8bit">Cohere 2.0 용어 강화 (8bit) 공개 저장소 ↗</a></p>
+<p>이 모델도 용어 힌트를 지원하지 않는다. 선택하면 2.57GB를 내려받는다.</p></section>
+<section><h2>앱의 8bit판 측정값은 Exhibit 5에서 확인한다</h2>
+<p>Exhibit 1~4의 Cohere 값은 torch fp16·MLX 6bit 측정이다. 앱의 8bit판 값은 Exhibit 5만이다.</p>
+<p>Exhibit 1~4와 Exhibit 5는 측정일·양자화가 달라 서로 직접 비교하지 않는다.</p></section>
 <section><h2>머딕 측정 결과를 비교하고 각 구성 요소의 라이선스를 따른다</h2>
 <p>모든 수치는 2026-12-09 머딕 측정 결과다.</p>
 <p>앱에는 MIT가 적용된다. Cohere 모델에는 Apache-2.0이 적용된다. mlx-audio에는 MIT가 적용된다.</p>

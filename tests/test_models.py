@@ -17,48 +17,38 @@ class ModelsTests(unittest.TestCase):
         self.directory = Path(self.temp.name)
 
     def test_registry_pins_and_legacy_path(self):
-        self.assertEqual([m.id for m in models.MODELS], ['small', 'cohere2', 't1_03', 'cohere2_ko'])
-        for m in models.MODELS[:2]:
+        self.assertEqual([m.id for m in models.MODELS], ['small', 'cohere2', 'cohere2_ko', 't1_03'])
+        for m in models.MODELS[:3]:
             self.assertRegex(m.revision, r'^[a-f0-9]{40}$')
         self.assertEqual(model.model_dir(self.directory).name, 'mlx-community--whisper-small-mlx')
         self.assertEqual(models.MODELS[0].revision, model.REVISION)
 
-    def test_local_cohere_missing_is_unavailable(self):
-        self.assertNotIn('cohere2_ko', [m.id for m in models.available(self.directory)])
-
-    def test_local_cohere_folder_only(self):
-        (self.directory / 'models' / 'local--cohere2_ko').mkdir(parents=True)
-        ids = [m.id for m in models.available(self.directory)]
-        self.assertIn('cohere2_ko', ids)
-        self.assertNotIn('t1_03', ids)
+    def test_public_cohere_available_without_folder(self):
+        self.assertEqual([m.id for m in models.available(self.directory)],
+                         ['small', 'cohere2', 'cohere2_ko'])
 
     def test_local_whisper_folder_only(self):
         (self.directory / 'models' / 'local--t1_03_small').mkdir(parents=True)
         ids = [m.id for m in models.available(self.directory)]
         self.assertIn('t1_03', ids)
-        self.assertNotIn('cohere2_ko', ids)
+        self.assertIn('cohere2_ko', ids)
 
     def test_model_folder_names(self):
         expected = {
             'small': 'mlx-community--whisper-small-mlx',
             'cohere2': 'mlx-community--cohere-transcribe-2.0-8bit',
             't1_03': 'local--t1_03_small',
-            'cohere2_ko': 'local--cohere2_ko',
+            'cohere2_ko': 'JUNGU--murdic-cohere-transcribe-2.0-ko-terms-8bit',
         }
         for m in models.MODELS:
             with self.subTest(model_id=m.id):
                 self.assertEqual(models.path_for(self.directory, m).name, expected[m.id])
 
-    def test_save_local_cohere(self):
-        (self.directory / 'models' / 'local--cohere2_ko').mkdir(parents=True)
+    def test_save_public_cohere_without_folder(self):
         models.save(self.directory, 'cohere2_ko')
         chosen = models.selected(self.directory)
         self.assertEqual(chosen.id, 'cohere2_ko')
         self.assertEqual(chosen.engine, 'cohere')
-
-    def test_save_missing_local_cohere_raises(self):
-        with self.assertRaises(ValueError):
-            models.save(self.directory, 'cohere2_ko')
 
     def test_default_unknown_and_bad_settings(self):
         self.assertEqual(models.selected(self.directory).id, 'small')
@@ -77,13 +67,13 @@ class ModelsTests(unittest.TestCase):
 
     def test_local_visibility_no_download_even_refetch(self):
         self.assertNotIn('t1_03', [m.id for m in models.available(self.directory)])
-        local = models.path_for(self.directory, models.MODELS[2])
+        local = models.path_for(self.directory, models.MODELS[3])
         local.mkdir(parents=True)
         sentinel = local / 'weights.npz'
         sentinel.write_text('private')
         self.assertIn('t1_03', [m.id for m in models.available(self.directory)])
         with patch.object(model, 'snapshot_download', side_effect=AssertionError('network')):
-            self.assertEqual(model.resolve(self.directory, refetch=True, model=models.MODELS[2]), str(local))
+            self.assertEqual(model.resolve(self.directory, refetch=True, model=models.MODELS[3]), str(local))
         self.assertEqual(sentinel.read_text(), 'private')
         models.save(self.directory, 't1_03')
         sentinel.unlink()
@@ -122,7 +112,11 @@ class ModelsTests(unittest.TestCase):
         self.assertEqual(models.selected(self.directory).id, 'small')
 
     def test_cohere_download_is_pinned_and_progresses(self):
-        m = models.MODELS[1]
+        for m in models.MODELS[1:3]:
+            with self.subTest(model_id=m.id):
+                self.check_cohere_download(m)
+
+    def check_cohere_download(self, m):
         progress = []
         with patch.object(model, 'HfApi') as api, patch.object(model, 'snapshot_download') as download:
             api.return_value.model_info.return_value = SimpleNamespace(siblings=[SimpleNamespace(rfilename='model.safetensors', size=10)])
@@ -142,9 +136,13 @@ class ModelsTests(unittest.TestCase):
         self.assertEqual(whisper.return_value.transcribe.call_args.kwargs, dict(language='ko', domain_hints='Codex, Cohere'))
 
     def test_cohere_cache_uses_revision(self):
-        m = models.MODELS[1]
+        for m in models.MODELS[1:3]:
+            with self.subTest(model_id=m.id):
+                self.check_cohere_cache(m)
+
+    def check_cohere_cache(self, m):
         cached = self.directory / 'cached'
-        cached.mkdir()
+        cached.mkdir(exist_ok=True)
         for name in ['config.json', 'model.safetensors', 'tokenizer.json']:
             (cached / name).write_text('fake')
         with patch.object(model, 'snapshot_download', return_value=str(cached)) as download:

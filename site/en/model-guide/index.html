@@ -17,6 +17,7 @@
     </header><main class="wrap report"><h1>Keep Whisper small for terminology hints; consider Cohere for general Korean dictation</h1>
 <p>Executive summary · Korean model comparison · 2026-12-09</p>
 <p>Whisper small remains the default. Cohere does not support terminology hints.</p>
+<ul><li><a href="#cohere-ko">The terminology-enhanced model scores 98.27% on E3 terminology. See the MLX 8bit results without hints.</a></li></ul>
 <p>Cohere 2.0 scored 83.3% on terminology in the developer's own voice without hints.</p>
 <p>Torch fp16 CER was 3.74% on FLEURS and 5.64% on Zeroth, compared with small at 7.99% and 11.86%.</p>
 <p>MLX 6bit CER was 3.79% on FLEURS and 5.64% on Zeroth.</p>
@@ -25,8 +26,25 @@
 <p>Cohere nano is a reference model, not a release menu option.</p>
 <p>Interleaved MLX measurements used 97 samples at load 6.6–7.6.</p>
 <p>Mean times: small 355.4ms; t1_03 378.3ms; nano 6bit 119.2ms; Cohere 2.0 6bit 300.7ms.</p>
-<p>Accuracy was measured with torch fp16 and MLX 6bit. The app's 8bit model has not been evaluated on the evaluation sets.</p>
-<p>The app's 8bit speed has not been verified. Keep small if disk space is limited.</p>
+<section id="cohere-ko"><h2>The terminology-enhanced model gets 455 of 463 E3 terms correct without hints</h2>
+<p>Exhibit 5 · MLX 8bit E3 terminology accuracy rises from 83.15% to 98.27% with terminology enhancement</p>
+<div class="report-table"><table><thead><tr><th scope="col">Metric</th><th scope="col">Cohere 2.0 (8bit)</th><th scope="col">Cohere 2.0 terminology-enhanced (8bit)</th></tr></thead><tbody>
+<tr><td>E3 terminology accuracy</td><td>83.15%</td><td>98.27% (455/463)</td></tr>
+<tr><td>Terms in a real voice</td><td>—</td><td>50/54</td></tr>
+<tr><td>FLEURS val CER</td><td>—</td><td>3.56%</td></tr>
+<tr><td>Set A mean ms/sentence</td><td>289.40</td><td>309.52</td></tr>
+<tr><td>Repetitive outputs</td><td>—</td><td>0 across 1,318 sentences</td></tr>
+</tbody></table></div>
+<p>Source: murdic measurements, 2026-12-10. MLX 8bit, clean, no hints, output before app post-processing.</p>
+<p>The two processing times were measured under different loads and cannot be compared directly.</p>
+<p>Of the 21 set A sentences where the original model used digits or %, the terminology-enhanced model used Korean number words in 11.</p>
+<p>Check the transcription when numeric formatting matters.</p>
+<p>Training data contains 1,766 sentences each from terminology speech synthesized with Higgs TTS, Zeroth-Korean, and FLEURS ko.</p>
+<p>The base model is CohereLabs/cohere-transcribe-2.0 rev 48365bd. Both the base model and the terminology-enhanced model use Apache 2.0.</p>
+<p><a href="https://huggingface.co/JUNGU/murdic-cohere-transcribe-2.0-ko-terms-8bit">Cohere 2.0 terminology-enhanced (8bit) public repository ↗</a></p>
+<p>This model also does not support terminology hints. Selecting it downloads 2.57GB.</p></section>
+<p>Cohere values in Exhibits 1–4 were measured with torch fp16 and MLX 6bit. Only Exhibit 5 reports values for the app's 8bit models.</p>
+<p>Exhibits 1–4 and Exhibit 5 differ in measurement date and quantization and must not be compared directly. Keep small if disk space is limited.</p>
 <p>Source: murdic measurements, 2026-12-09. Evaluation sets: FLEURS ko validation, Zeroth Korean dev, and development terminology sentences (E3 and terms_dev).</p>
 <p>All numbers come from murdic measurements on 2026-12-09.</p>
 <p>The app uses MIT. Cohere models use Apache-2.0. mlx-audio uses MIT.</p>

@@ -20,8 +20,9 @@ MODELS = (
           '45f3915923c7a79a5a5b5a7d909d39aeb0e5630e', ('config.json', 'weights.npz'), 488),
     Model('cohere2', 'Cohere 2.0 (8bit)', 'cohere', 'mlx-community/cohere-transcribe-2.0-8bit',
           '062c60e1cbad7fdb2591235b569fb8ba6b709f8b', ('*.json', '*.safetensors', '*.model', '*.jinja', 'LICENSE'), 2570),
+    Model('cohere2_ko', 'Cohere 2.0 용어 강화 (8bit)', 'cohere', 'JUNGU/murdic-cohere-transcribe-2.0-ko-terms-8bit',
+          'fe198f2ad23f75bc8994f9c0de8322b74fcce752', ('*.json', '*.safetensors', '*.jinja', 'LICENSE'), 2570),
     Model('t1_03', '용어 강화 small (이 맥 전용)', 'whisper', None, None, (), 488),
-    Model('cohere2_ko', 'Cohere 2.0 용어 강화 (이 맥 전용)', 'cohere', None, None, (), 2570),
 )
 
 

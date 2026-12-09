@@ -36,6 +36,21 @@ class ModelTests(unittest.TestCase):
         with patch.object(model, "snapshot_download", side_effect=AssertionError("network used")):
             self.assertEqual(model.resolve(self.config), str(target))
 
+    def test_marked_cohere_copy_checks_revision_without_network(self):
+        for m in model.MODELS[1:3]:
+            with self.subTest(model_id=m.id):
+                target = model.model_dir(self.config, m)
+                target.mkdir(parents=True)
+                (target / model.MARKER).write_text(m.revision + "\n")
+                with patch.object(model, "snapshot_download", side_effect=AssertionError("network used")), \
+                        patch.object(model, "download", side_effect=AssertionError("download used")):
+                    self.assertEqual(model.resolve(self.config, model=m), str(target))
+                (target / model.MARKER).write_text("old revision\n")
+                with patch.object(model, "snapshot_download", side_effect=LocalEntryNotFoundError("not cached")), \
+                        patch.object(model, "download", return_value=str(target)) as download:
+                    self.assertEqual(model.resolve(self.config, model=m), str(target))
+                download.assert_called_once()
+
     def test_hugging_face_cache_is_reused(self):
         with patch.object(model, "snapshot_download", return_value="/cache/snapshot") as cached:
             self.assertEqual(model.resolve(self.config), "/cache/snapshot")
