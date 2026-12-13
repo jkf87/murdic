@@ -37,6 +37,11 @@ MURMUR = ("murmur @ git+https://github.com/jkf87/murmur.git@0c0c409de45504686ad0
           "#subdirectory=core")
 # mlx's arm64 wheels start at macOS 14.0.
 MIN_MACOS = "14.0"
+# pip on the build Mac picks the wheel for the build Mac's macOS. mlx and mlx-metal also publish macosx_26_0
+# wheels, and their libmlx.dylib needs a libc++ symbol that macOS 14 lacks (dlopen fails, model never loads).
+# These are fetched for the MIN_MACOS platform tag and installed last. Versions come from release-requirements.txt.
+MIN_MACOS_PACKAGES = ("mlx", "mlx-metal")
+MIN_MACOS_PLATFORM = f"macosx_{MIN_MACOS.replace('.', '_')}_arm64"
 TOOL_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 RUNTIME_BIN_KEEP = {"python3", "python3.14"}
 MACHO_MAGIC = {b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca"}
@@ -123,6 +128,30 @@ def install_packages() -> None:
     run(*[part for part in pip if part != "--no-deps"], "-r", ROOT / "scripts/engine-requirements.txt", "-c", ROOT / "scripts/release-requirements.txt", env=env)
     run(*pip, MLX_WHISPER, env=env)
     run(*pip, MURMUR, env=env)
+    install_min_macos_wheels(python, pip, env)
+
+
+def pinned(package: str) -> str:
+    for line in (ROOT / "scripts/release-requirements.txt").read_text().splitlines():
+        name, _, version = line.split("#", 1)[0].strip().partition("==")
+        if name.strip().lower() == package:
+            return f"{package}=={version.strip()}"
+    raise SystemExit(f"{package} is not pinned in scripts/release-requirements.txt")
+
+
+def install_min_macos_wheels(python: Path, pip: list, env: dict) -> None:
+    """Replace mlx and mlx-metal with their MIN_MACOS wheels, after every resolver step that could pull them."""
+    wheels = CACHE / f"wheels-{MIN_MACOS_PLATFORM}"
+    shutil.rmtree(wheels, ignore_errors=True)
+    wheels.mkdir(parents=True)
+    run(python, "-s", "-m", "pip", "download", "--no-deps", "--only-binary=:all:", "--disable-pip-version-check",
+        "--platform", MIN_MACOS_PLATFORM, "--python-version", "3.14", "--implementation", "cp", "--abi", "cp314",
+        "--dest", wheels, *(pinned(name) for name in MIN_MACOS_PACKAGES), env=env)
+    files = sorted(wheels.glob("*.whl"))
+    wrong = [path.name for path in files if MIN_MACOS_PLATFORM not in path.name]
+    if len(files) != len(MIN_MACOS_PACKAGES) or wrong:
+        raise SystemExit(f"expected {MIN_MACOS_PLATFORM} wheels for {MIN_MACOS_PACKAGES}, got {[p.name for p in files]}")
+    run(*pip, "--force-reinstall", *files, env=env)
 
 
 def remove(path: Path) -> None:

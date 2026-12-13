@@ -2,6 +2,9 @@
 """Check a release murdic.app for references outside the bundle, then run the engine the way the menu app does.
 
 Usage: verify-release.py <murdic.app> <sample.wav> [--fresh-home]
+  0. macOS floor: every *.dist-info/WHEEL platform tag and every Mach-O minimum OS (LC_BUILD_VERSION minos,
+     LC_VERSION_MIN_MACOSX version) is at most LSMinimumSystemVersion. A wheel built for a newer macOS installs
+     on 14 but fails to load there (mlx 0.32.5 macosx_26_0: missing libc++ symbol).
   1. otool: every linked library and LC_RPATH is under /usr/lib, /System, or relative to the bundle.
   2. strings: no build-machine or development paths in Mach-O files or text files.
   3. sys.path and loaded module files are inside the bundle (python -s, env -i PATH=/usr/bin:/bin).
@@ -13,6 +16,8 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import plistlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -50,6 +55,46 @@ def macho_files(app: Path):
             with path.open("rb") as handle:
                 if handle.read(4) in MACHO_MAGIC:
                     yield path
+
+
+def version_tuple(text: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in text.split("."))
+
+
+def check_min_macos(app: Path) -> dict:
+    floor_text = plistlib.loads((app / "Contents/Info.plist").read_bytes())["LSMinimumSystemVersion"]
+    floor = version_tuple(floor_text)
+    flagged, wheels, highest = [], 0, (0,)
+    for wheel in sorted(app.rglob("*.dist-info/WHEEL")):
+        wheels += 1
+        for line in wheel.read_text(errors="replace").splitlines():
+            if not line.startswith("Tag:"):
+                continue
+            for major, minor in re.findall(r"macosx_(\d+)_(\d+)_", line):
+                found = (int(major), int(minor))
+                highest = max(highest, found)
+                if found > floor:
+                    flagged.append(f"{wheel.relative_to(app)}: {line.split(':', 1)[1].strip()}")
+    count = 0
+    for path in macho_files(app):
+        count += 1
+        lines = subprocess.run(["/usr/bin/otool", "-l", str(path)], capture_output=True, text=True,
+                               check=True).stdout.splitlines()
+        for index, line in enumerate(lines):
+            command = line.strip()
+            if command not in {"cmd LC_BUILD_VERSION", "cmd LC_VERSION_MIN_MACOSX"}:
+                continue
+            key = "minos" if command.endswith("LC_BUILD_VERSION") else "version"
+            for following in lines[index + 1:index + 6]:
+                parts = following.split()
+                if len(parts) == 2 and parts[0] == key:
+                    found = version_tuple(parts[1])
+                    highest = max(highest, found)
+                    if found > floor:
+                        flagged.append(f"{path.relative_to(app)}: {key} {parts[1]}")
+                    break
+    return {"floor": floor_text, "wheel_files": wheels, "macho_files": count,
+            "highest": ".".join(map(str, highest)), "flagged": flagged}
 
 
 def check_linkage(app: Path) -> dict:
@@ -141,11 +186,17 @@ def main() -> int:
     fresh_home = "--fresh-home" in sys.argv[3:]
     resources = app / "Contents/Resources"
     python = resources / "python/bin/python3"
+    min_macos = check_min_macos(app)
+    if min_macos["flagged"]:
+        # Fail before the engine run: on this Mac the engine would load and hide the problem.
+        print(json.dumps({"min_macos": min_macos}, ensure_ascii=False, indent=2))
+        print("VERIFY FAILED")
+        return 1
     linkage = check_linkage(app)
     strings = check_strings(app)
     runtime = check_runtime(app, resources, python)
     engine = run_engine(app, resources, python, wav, fresh_home)
-    summary = {"linkage": linkage, "strings": strings, "runtime": runtime, "engine": engine}
+    summary = {"min_macos": min_macos, "linkage": linkage, "strings": strings, "runtime": runtime, "engine": engine}
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     ok = (not linkage["flagged"] and not strings["hits"] and not runtime["outside_sys_path"]
           and not runtime["outside_module_files"] and engine["result"] and engine["result"]["event"] == "result")
