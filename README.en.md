@@ -52,6 +52,8 @@ The **마이크** (Microphone) menu shows the active input. Choose a device ther
 
 Allow **Microphone** for recording and **Accessibility** for pasting. If macOS requires **Input Monitoring** for the global shortcut, enable it too. To add a missing entry, click **+**, press **⌘⇧G**, and enter `~/Applications/murdic.app` for the development build or `/Applications/murdic.app` for the DMG. The settings window shows a green check for each available permission. Reopen the app if macOS asks.
 
+If Accessibility is enabled but still not approved, check the running app path in Settings, click **권한 다시 설정** (Reset Permission), then enable murdic again in the list. If a signature warning appears, reinstall murdic from the DMG.
+
 ## Measured latency
 
 Apple M5, 32 GB, macOS 26.5. The input was a five-second Korean WAV synthesized with Yuna. The LLM hook was off.

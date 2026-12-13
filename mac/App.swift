@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import OSLog
+import Security
 
 private enum Hotkey: String, CaseIterable {
     case option = "오른쪽 Option"
@@ -81,6 +82,7 @@ final class App: NSObject, NSApplicationDelegate {
             menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
         }
         status.title = "모델 준비 중…"
+        checkSignature()
         showSettings()
         do {
             try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: false,
@@ -109,6 +111,20 @@ final class App: NSObject, NSApplicationDelegate {
         if !AXIsProcessTrusted(), !UserDefaults.standard.bool(forKey: "requestedSignedAccessibility") {
             UserDefaults.standard.set(true, forKey: "requestedSignedAccessibility")
             DispatchQueue.main.async { self.settings.requestAccess() }
+        }
+    }
+
+    private func checkSignature() {
+        var code: SecStaticCode?
+        let created = SecStaticCodeCreateWithPath(Bundle.main.bundleURL as CFURL, [], &code)
+        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate)
+        // Validate integrity without requiring an Apple-trusted certificate: make install uses a local signer.
+        let result = created == errSecSuccess && code != nil
+            ? SecStaticCodeCheckValidity(code!, flags, nil) : created
+        if result != errSecSuccess {
+            settings.signatureInvalid()
+            Logger(subsystem: "local.murmur.dictate", category: "permissions")
+                .error("App signature invalid: \(result), path: \(Bundle.main.bundlePath, privacy: .public)")
         }
     }
 
