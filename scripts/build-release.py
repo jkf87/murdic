@@ -152,6 +152,15 @@ def install_min_macos_wheels(python: Path, pip: list, env: dict) -> None:
     if len(files) != len(MIN_MACOS_PACKAGES) or wrong:
         raise SystemExit(f"expected {MIN_MACOS_PLATFORM} wheels for {MIN_MACOS_PACKAGES}, got {[p.name for p in files]}")
     run(*pip, "--force-reinstall", *files, env=env)
+    # Installing from a file writes PEP 610 direct_url.json with the builder's cache path. Drop it and its RECORD line.
+    site = RUNTIME / "lib/python3.14/site-packages"
+    for direct in site.glob("*.dist-info/direct_url.json"):
+        if direct.parent.name.split("-")[0].replace("_", "-").lower() in MIN_MACOS_PACKAGES:
+            record = direct.parent / "RECORD"
+            entry = f"{direct.parent.name}/direct_url.json,"
+            record.write_text("".join(line for line in record.read_text().splitlines(keepends=True)
+                                      if not line.startswith(entry)))
+            direct.unlink()
 
 
 def remove(path: Path) -> None:
