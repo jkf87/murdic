@@ -1,8 +1,9 @@
 import AppKit
 import AVFoundation
+import OSLog
 
 final class Settings: NSObject, NSWindowDelegate {
-    private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 380),
+    private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 470),
                                   styleMask: [.titled, .closable, .miniaturizable],
                                   backing: .buffered, defer: false)
     private let status = NSTextField(wrappingLabelWithString: "")
@@ -12,6 +13,13 @@ final class Settings: NSObject, NSWindowDelegate {
     private let micState = NSTextField(labelWithString: "")
     private let accessState = NSTextField(labelWithString: "")
     private let listenState = NSTextField(labelWithString: "")
+
+    private let signatureState = NSTextField(wrappingLabelWithString: "")
+    private let accessHint = NSTextField(wrappingLabelWithString: "")
+    private let accessPath = NSTextField(wrappingLabelWithString: "")
+    private let accessReset = NSButton()
+    private var resettingAccess = false
+    private var accessResetMessage: String?
 
     private let picker = NSPopUpButton()
     private let test = NSButton()
@@ -36,6 +44,9 @@ final class Settings: NSObject, NSWindowDelegate {
         stack.spacing = 12
         status.font = .systemFont(ofSize: 15, weight: .semibold)
         stack.addArrangedSubview(status)
+        signatureState.textColor = .systemRed
+        signatureState.isHidden = true
+        stack.addArrangedSubview(signatureState)
         currentInput.lineBreakMode = .byTruncatingTail
         stack.addArrangedSubview(currentInput)
         picker.target = self
@@ -80,6 +91,20 @@ final class Settings: NSObject, NSWindowDelegate {
             let row = NSStackView(views: [label, button])
             row.spacing = 12
             stack.addArrangedSubview(row)
+            if button === access {
+                accessHint.font = .systemFont(ofSize: 12)
+                accessHint.textColor = .secondaryLabelColor
+                accessPath.font = .systemFont(ofSize: 11)
+                accessPath.textColor = .secondaryLabelColor
+                accessReset.title = "권한 다시 설정"
+                accessReset.target = self
+                accessReset.action = #selector(resetAccess)
+                accessReset.bezelStyle = .rounded
+                for view in [accessHint, accessPath, accessReset] {
+                    view.isHidden = true
+                    stack.addArrangedSubview(view)
+                }
+            }
         }
         let hint = NSTextField(wrappingLabelWithString: "권한을 켠 뒤 입력할 앱으로 이동하세요. 이 창을 닫아도 메뉴바에서 받아쓰기가 실행됩니다.")
         hint.textColor = .secondaryLabelColor
@@ -92,7 +117,10 @@ final class Settings: NSObject, NSWindowDelegate {
             stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
             stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
             hint.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor),
-            status.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor)
+            status.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor),
+            signatureState.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor),
+            accessHint.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor),
+            accessPath.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor)
         ])
         window.center()
     }
@@ -154,12 +182,65 @@ final class Settings: NSObject, NSWindowDelegate {
 
     func refresh(_ text: String, micAllowed: Bool, trusted: Bool, canListen: Bool) {
         status.stringValue = text
+        updateAccessHelp(trusted)
         for (label, button, granted, name) in [(micState, mic, micAllowed, "마이크"),
                                                 (accessState, access, trusted, "손쉬운 사용"),
                                                 (listenState, listen, canListen, "입력 모니터링")] {
             label.stringValue = granted ? "✓  \(name) · 허용됨" : "\(name) · 승인 필요"
             label.textColor = granted ? .systemGreen : .labelColor
             button.isHidden = granted
+        }
+    }
+
+    func signatureInvalid() {
+        signatureState.stringValue = "앱 파일이 바뀌어 서명이 깨졌습니다. DMG에서 murdic을 다시 설치하세요."
+        signatureState.isHidden = false
+    }
+
+    private func updateAccessHelp(_ trusted: Bool) {
+        let attempted = UserDefaults.standard.bool(forKey: "openedAccessibilitySettings")
+            || UserDefaults.standard.bool(forKey: "requestedSignedAccessibility")
+        accessHint.isHidden = trusted || !attempted
+        accessReset.isHidden = trusted || !attempted
+        accessReset.isEnabled = !resettingAccess
+        accessPath.isHidden = trusted
+        accessPath.stringValue = "실행 중인 앱: " + Bundle.main.bundlePath
+        accessHint.stringValue = accessResetMessage
+            ?? "목록에 murdic이 켜져 있어도 안 되면 ‘권한 다시 설정’을 누르세요"
+    }
+
+    @objc private func resetAccess() {
+        guard !resettingAccess, let identifier = Bundle.main.bundleIdentifier else { return }
+        resettingAccess = true
+        accessResetMessage = "권한 다시 설정 중…"
+        updateAccessHelp(false)
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        process.arguments = ["reset", "Accessibility", identifier]
+        process.terminationHandler = { [weak self] process in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.resettingAccess = false
+                if process.terminationStatus == 0 {
+                    self.accessResetMessage = "목록에서 murdic을 다시 켜세요"
+                    let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+                    _ = AXIsProcessTrustedWithOptions(options)
+                    self.openPrivacy("Accessibility")
+                } else {
+                    self.accessResetMessage = "권한을 다시 설정하지 못했습니다. 다시 시도하세요."
+                    Logger(subsystem: identifier, category: "permissions")
+                        .error("Accessibility reset failed: \(process.terminationStatus)")
+                }
+                self.updateAccessHelp(AXIsProcessTrusted())
+            }
+        }
+        do { try process.run() }
+        catch {
+            resettingAccess = false
+            accessResetMessage = "권한을 다시 설정하지 못했습니다. 다시 시도하세요."
+            Logger(subsystem: identifier, category: "permissions")
+                .error("Accessibility reset failed: \(error.localizedDescription, privacy: .public)")
+            updateAccessHelp(AXIsProcessTrusted())
         }
     }
 
@@ -177,7 +258,11 @@ final class Settings: NSObject, NSWindowDelegate {
 
     @objc func requestAccess() {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        if !AXIsProcessTrustedWithOptions(options) { openPrivacy("Accessibility") }
+        if !AXIsProcessTrustedWithOptions(options) {
+            UserDefaults.standard.set(true, forKey: "openedAccessibilitySettings")
+            updateAccessHelp(false)
+            openPrivacy("Accessibility")
+        }
     }
 
     @objc private func requestListen() {

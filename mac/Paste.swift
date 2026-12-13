@@ -44,7 +44,7 @@ func postPaste(to pid: pid_t) throws {
     guard AXIsProcessTrusted(),
           let down = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true),
           let up = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: false) else {
-        throw DictationError.message("손쉬운 사용 권한을 확인하세요.")
+        throw DictationError.message("손쉬운 사용 권한이 필요합니다. 설정 창에서 ‘권한 다시 설정’을 누른 뒤 목록에서 murdic을 다시 켜세요.")
     }
     for event in [down, up] {
         event.flags = .maskCommand
